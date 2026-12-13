@@ -14,6 +14,10 @@ Following best practices, ATM adheres to strict semantic versioning for all upda
 <br>
 <!-- --- -->
 
+## [2.2.1] - 2026-12-13
+ - **add** Rust formater
+---
+
 ## [2.2.0] - 2026-11-18
 
 ### Added
