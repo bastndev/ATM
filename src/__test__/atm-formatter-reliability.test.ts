@@ -4,28 +4,28 @@ import * as os from 'os';
 import * as path from 'path';
 import { suite, test, setup, teardown } from 'mocha';
 import { resolveConfigForFile } from '../extensions/28-atm-formatter/core/configResolver';
-import { isPathIgnored, isFileIgnored, literalIgnorePattern } from '../extensions/28-atm-formatter/core/ignoreResolver';
+import { isPathIgnored, isFileIgnored, literalIgnorePattern } from '../extensions/shared/formatter-ignore/ignoreResolver';
 
 suite('ATM Formatter — Ignore Reliability', () => {
 	let workspaceRoot: string;
 	setup(() => { workspaceRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'atm-formatter-')); });
 	teardown(() => { fs.rmSync(workspaceRoot, { recursive: true, force: true }); });
 
-	test('only applies the configured ATM ignore file', () => {
+	test('only applies the configured ATM ignore file', async () => {
 		fs.writeFileSync(path.join(workspaceRoot, '.atmignore'), 'generated/\n!vendor/\n');
 		fs.writeFileSync(path.join(workspaceRoot, '.prettierignore'), 'vendor/\n!generated/\n');
-		assert.ok(isFileIgnored(path.join(workspaceRoot, 'generated/app.ts'), workspaceRoot, '.atmignore'));
-		assert.strictEqual(isFileIgnored(path.join(workspaceRoot, 'vendor/app.ts'), workspaceRoot, '.atmignore'), false);
-		assert.strictEqual(isFileIgnored(path.join(workspaceRoot, 'src/app.ts'), workspaceRoot, '.atmignore'), false);
+		assert.ok(await isFileIgnored(path.join(workspaceRoot, 'generated/app.ts'), workspaceRoot, '.atmignore'));
+		assert.strictEqual(await isFileIgnored(path.join(workspaceRoot, 'vendor/app.ts'), workspaceRoot, '.atmignore'), false);
+		assert.strictEqual(await isFileIgnored(path.join(workspaceRoot, 'src/app.ts'), workspaceRoot, '.atmignore'), false);
 	});
 
-	test('missing ignore files allow formatting', () => {
-		assert.strictEqual(isFileIgnored(path.join(workspaceRoot, 'app.ts'), workspaceRoot, '.atmignore'), false);
+	test('missing ignore files allow formatting', async () => {
+		assert.strictEqual(await isFileIgnored(path.join(workspaceRoot, 'app.ts'), workspaceRoot, '.atmignore'), false);
 	});
 
-	test('does not fall back to .prettierignore when .atmignore is missing', () => {
+	test('does not fall back to .prettierignore when .atmignore is missing', async () => {
 		fs.writeFileSync(path.join(workspaceRoot, '.prettierignore'), '*\n');
-		assert.strictEqual(isFileIgnored(path.join(workspaceRoot, 'app.ts'), workspaceRoot, '.atmignore'), false);
+		assert.strictEqual(await isFileIgnored(path.join(workspaceRoot, 'app.ts'), workspaceRoot, '.atmignore'), false);
 	});
 
 	for (const relativePath of ['src/routes/[id].ts', '#file.ts', '!file.ts', 'file*.ts', 'file?.ts', ' file.ts ']) {
@@ -42,27 +42,27 @@ suite('ATM Formatter — Ignore Reliability', () => {
 		assert.strictEqual(isPathIgnored(path.join(workspaceRoot, 'src/i/app.ts'), workspaceRoot, [pattern]), false);
 	});
 
-	test('unreadable ignore paths are reported instead of allowing formatting', () => {
+	test('unreadable ignore paths are reported instead of allowing formatting', async () => {
 		fs.mkdirSync(path.join(workspaceRoot, '.atmignore'));
-		assert.throws(() => isFileIgnored(path.join(workspaceRoot, 'app.ts'), workspaceRoot, '.atmignore'));
+		await assert.rejects(isFileIgnored(path.join(workspaceRoot, 'app.ts'), workspaceRoot, '.atmignore'));
 	});
 
-	test('custom ignore paths anchor patterns to the ignore file directory', () => {
+	test('custom ignore paths anchor patterns to the ignore file directory', async () => {
 		fs.mkdirSync(path.join(workspaceRoot, 'nested'));
 		const ignoreFile = path.join(workspaceRoot, 'nested/custom.ignore');
 		fs.writeFileSync(ignoreFile, '/generated/\n');
 		for (const setting of ['nested/custom.ignore', ignoreFile]) {
-			assert.ok(isFileIgnored(path.join(workspaceRoot, 'nested/generated/app.ts'), workspaceRoot, setting));
-			assert.strictEqual(isFileIgnored(path.join(workspaceRoot, 'generated/app.ts'), workspaceRoot, setting), false);
+			assert.ok(await isFileIgnored(path.join(workspaceRoot, 'nested/generated/app.ts'), workspaceRoot, setting));
+			assert.strictEqual(await isFileIgnored(path.join(workspaceRoot, 'generated/app.ts'), workspaceRoot, setting), false);
 		}
 	});
 
-	test('ignore changes take effect on the next check', () => {
+	test('ignore changes take effect on the next check', async () => {
 		const file = path.join(workspaceRoot, 'app.ts');
 		fs.writeFileSync(path.join(workspaceRoot, '.atmignore'), '*.ts\n');
-		assert.ok(isFileIgnored(file, workspaceRoot, '.atmignore'));
+		assert.ok(await isFileIgnored(file, workspaceRoot, '.atmignore'));
 		fs.writeFileSync(path.join(workspaceRoot, '.atmignore'), '');
-		assert.strictEqual(isFileIgnored(file, workspaceRoot, '.atmignore'), false);
+		assert.strictEqual(await isFileIgnored(file, workspaceRoot, '.atmignore'), false);
 	});
 
 	const cases: { name: string; patterns: string[]; file: string; ignored: boolean }[] = [
@@ -96,11 +96,11 @@ suite('ATM Formatter — Ignore Reliability', () => {
 		});
 	}
 
-	test('CRLF ignore files preserve escaped patterns and negation', () => {
+	test('CRLF ignore files preserve escaped patterns and negation', async () => {
 		fs.writeFileSync(path.join(workspaceRoot, '.atmignore'), '# comment\r\n*.ts\r\n!keep.ts\r\n\\#data.json\r\n');
-		assert.ok(isFileIgnored(path.join(workspaceRoot, 'app.ts'), workspaceRoot, '.atmignore'));
-		assert.ok(isFileIgnored(path.join(workspaceRoot, '#data.json'), workspaceRoot, '.atmignore'));
-		assert.strictEqual(isFileIgnored(path.join(workspaceRoot, 'keep.ts'), workspaceRoot, '.atmignore'), false);
+		assert.ok(await isFileIgnored(path.join(workspaceRoot, 'app.ts'), workspaceRoot, '.atmignore'));
+		assert.ok(await isFileIgnored(path.join(workspaceRoot, '#data.json'), workspaceRoot, '.atmignore'));
+		assert.strictEqual(await isFileIgnored(path.join(workspaceRoot, 'keep.ts'), workspaceRoot, '.atmignore'), false);
 	});
 });
 

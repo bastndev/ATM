@@ -356,6 +356,8 @@ You can customize ATM's behavior directly via your VS Code settings. Tweak the e
 - `atm.formatter.printWidth`, `atm.formatter.tabWidth`, `atm.formatter.useTabs`, `atm.formatter.semi`, `atm.formatter.singleQuote`, `atm.formatter.trailingComma` — _Prettier-compatible formatting options._
 - `atm.formatter.ignorePath` — _Path to the ignore file (default <code>.atmignore</code>)._
 
+ATM Rust checks the same ignore file before looking up or running `rustfmt`. This applies to format on save and Format Document when ATM provides Rust formatting. Other extensions and `cargo fmt` use their own settings.
+
 ATM ignore files use Git ignore syntax, including `**`, root-anchored paths, and `!` exceptions. Patterns are relative to the ignore file's directory. An excluded parent directory must be included again before a file inside it can be restored. ATM reads only its configured ignore file (default `.atmignore`). To keep exclusions from an existing `.prettierignore`, copy the relevant rules into `.atmignore`.
 
 To enable ATM's dedicated save action:

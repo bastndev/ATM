@@ -1,6 +1,6 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { getIgnorePath, getWorkspaceRoot } from './documentConfig';
+import { getIgnorePath, getWorkspaceRoot } from '../../shared/formatter-ignore/documentIgnore';
 
 const configPatterns = ['.prettierrc', '.prettierrc.*', 'prettier.config.*', '.editorconfig', 'package.json', 'package.yaml'];
 
@@ -40,7 +40,7 @@ export class FormatterConfigWatcher implements vscode.Disposable {
 			add(path.dirname(ignorePath), path.basename(ignorePath));
 		}
 		for (const folder of vscode.workspace.workspaceFolders ?? []) {
-			const setting = vscode.workspace.getConfiguration('atm.formatter', folder.uri).get<string>('ignorePath', '.atmignore');
+			const setting = getIgnorePath(folder.uri);
 			const ignorePath = path.resolve(folder.uri.fsPath, setting);
 			add(path.dirname(ignorePath), path.basename(ignorePath));
 		}

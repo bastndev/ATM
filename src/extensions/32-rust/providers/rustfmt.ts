@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { isDocumentIgnored } from '../../shared/formatter-ignore/documentIgnore';
 import { DEFAULT_EDITION, readEdition } from '../core/edition';
 import { findTool, runRustfmt } from '../host/toolchain';
 
@@ -9,19 +10,27 @@ import { findTool, runRustfmt } from '../host/toolchain';
  * run a toolchain the project points to.
  */
 export class RustfmtFormatter implements vscode.DocumentFormattingEditProvider {
+	constructor(private readonly tools = { findTool, runRustfmt }) {}
+
 	async provideDocumentFormattingEdits(document: vscode.TextDocument): Promise<vscode.TextEdit[]> {
 		if (!vscode.workspace.isTrusted) {
 			return [];
 		}
+		try {
+			if (await isDocumentIgnored(document)) { return []; }
+		} catch {
+			void vscode.window.setStatusBarMessage(vscode.l10n.t('ATM Rust: could not read the formatter ignore file.'), 4000);
+			return [];
+		}
 		const dir = document.uri.scheme === 'file' ? path.dirname(document.uri.fsPath) : undefined;
-		const rustfmt = await findTool('rustfmt', dir);
+		const rustfmt = await this.tools.findTool('rustfmt', dir);
 		if (!rustfmt) {
 			void vscode.window.setStatusBarMessage(vscode.l10n.t('ATM Rust: rustfmt was not found.'), 4000);
 			return [];
 		}
 		const source = document.getText();
 		const edition = dir ? await findEdition(dir) : DEFAULT_EDITION;
-		const formatted = await runRustfmt(rustfmt, source, edition, dir);
+		const formatted = await this.tools.runRustfmt(rustfmt, source, edition, dir);
 		if (formatted === undefined) {
 			void vscode.window.setStatusBarMessage(vscode.l10n.t('ATM Rust: rustfmt could not format this file (check for syntax errors).'), 4000);
 			return [];

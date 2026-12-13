@@ -17,7 +17,6 @@ export const formatterSettingKeys = {
 	arrowParens: 'atm.formatter.arrowParens',
 	endOfLine: 'atm.formatter.endOfLine',
 	requireConfig: 'atm.formatter.requireConfig',
-	ignorePath: 'atm.formatter.ignorePath',
 } as const;
 
 /**

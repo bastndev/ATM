@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { literalIgnorePattern } from '../core/ignoreResolver';
-import { formatterSettingKeys } from '../core/options';
+import { literalIgnorePattern } from '../../shared/formatter-ignore/ignoreResolver';
+import { getIgnorePath } from '../../shared/formatter-ignore/documentIgnore';
 
 type WorkspaceResources = {
 	ignoreUri: vscode.Uri;
@@ -69,7 +69,7 @@ export async function addResourcesToIgnoreFile(
 		const folder = vscode.workspace.getWorkspaceFolder(resource);
 		if (!folder) { continue; }
 		const document = vscode.workspace.textDocuments.find((open) => open.uri.toString() === resource.toString());
-		const setting = vscode.workspace.getConfiguration(undefined, document ?? resource).get<string>(formatterSettingKeys.ignorePath, '.atmignore');
+		const setting = getIgnorePath(document ?? resource);
 		const ignoreUri = vscode.Uri.file(path.resolve(folder.uri.fsPath, setting));
 		const group = byWorkspace.get(ignoreUri.toString()) ?? { ignoreUri, resources: [] };
 		group.resources.push(resource);

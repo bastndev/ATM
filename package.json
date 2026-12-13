@@ -996,7 +996,7 @@
           "scope": "language-overridable",
           "type": "string",
           "default": ".atmignore",
-          "description": "Path to the ignore file (relative to the workspace root). Lists files that ATM Formatter should skip."
+          "description": "Path to the ignore file (relative to the workspace root). Lists files that ATM Formatter and ATM Rust should skip."
         },
         "atm.toml.validation.enabled": {
           "scope": "resource",

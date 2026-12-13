@@ -1,9 +1,8 @@
-import * as path from 'path';
 import * as vscode from 'vscode';
 import { formatterService } from '../core/formatterService';
 import { configFromVsCodeSettings, formatterSettingKeys, mergeConfig } from '../core/options';
 import { resolveConfigForFile } from '../core/configResolver';
-import { isFileIgnored } from '../core/ignoreResolver';
+import { getIgnorePath, isDocumentIgnored } from '../../shared/formatter-ignore/documentIgnore';
 import type { FormatterConfig } from '../core/types';
 
 export type FormatterState = 'ready' | 'formatting' | 'success' | 'ignored' | 'disabled' | 'missing-config' | 'error' | 'unsupported';
@@ -17,19 +16,6 @@ export interface DocumentConfig extends DocumentStatus {
 	config?: FormatterConfig;
 }
 
-export function getWorkspaceRoot(document: vscode.TextDocument): string {
-	return vscode.workspace.getWorkspaceFolder(document.uri)?.uri.fsPath
-		?? (document.uri.scheme === 'file' ? path.dirname(document.uri.fsPath) : process.cwd());
-}
-
-export function getIgnorePath(document: vscode.TextDocument): string {
-	return vscode.workspace.getConfiguration(undefined, document).get<string>(formatterSettingKeys.ignorePath, '.atmignore');
-}
-
-export function isDocumentIgnored(document: vscode.TextDocument): boolean {
-	return document.uri.scheme === 'file' && isFileIgnored(document.uri.fsPath, getWorkspaceRoot(document), getIgnorePath(document));
-}
-
 export async function inspectDocument(document: vscode.TextDocument, force = false): Promise<DocumentConfig> {
 	const base = { uri: document.uri.toString(), version: document.version };
 	const result = (state: FormatterState, detail: string, config?: FormatterConfig): DocumentConfig => ({ ...base, state, detail, config });
@@ -37,7 +23,7 @@ export async function inspectDocument(document: vscode.TextDocument, force = fal
 		if (!formatterService.isLanguageSupported(document.languageId)) { return result('unsupported', 'Unsupported language'); }
 		const settings = vscode.workspace.getConfiguration(undefined, document);
 		if (!force && !settings.get<boolean>(formatterSettingKeys.enable, true)) { return result('disabled', 'Disabled in settings'); }
-		if (!force && isDocumentIgnored(document)) { return result('ignored', 'Excluded by ' + getIgnorePath(document)); }
+		if (!force && await isDocumentIgnored(document)) { return result('ignored', 'Excluded by ' + getIgnorePath(document)); }
 		const trusted = vscode.workspace.isTrusted;
 		const resolved = document.uri.scheme === 'file'
 			? await resolveConfigForFile(document.uri.fsPath, trusted)

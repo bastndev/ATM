@@ -15,11 +15,11 @@ export function isPathIgnored(filePath: string, baseDirectory: string, patterns:
 	return ignore({ ignorecase: false }).add(patterns).ignores(relative);
 }
 
-export function isFileIgnored(filePath: string, workspaceRoot: string, ignorePath: string): boolean {
+export async function isFileIgnored(filePath: string, workspaceRoot: string, ignorePath: string): Promise<boolean> {
 	const rulesPath = path.resolve(workspaceRoot, ignorePath);
 	let content: string;
 	try {
-		content = fs.readFileSync(rulesPath, 'utf-8');
+		content = await fs.promises.readFile(rulesPath, 'utf-8');
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException).code === 'ENOENT') { return false; }
 		throw error;
