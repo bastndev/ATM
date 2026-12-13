@@ -1,10 +1,32 @@
 import * as vscode from 'vscode';
+import { OFFICIAL_RUST_EXTENSION } from '../../32-rust/core/officialExtension';
+import { getIgnorePath, isDocumentIgnored } from '../../shared/formatter-ignore/documentIgnore';
 import { inspectDocument, type DocumentStatus, type FormatterState } from './documentConfig';
 
 const icons: Record<FormatterState, string> = {
 	ready: 'check-all', formatting: 'sync~spin', success: 'check-all', ignored: 'circle-slash',
 	disabled: 'circle-slash', 'missing-config': 'warning', error: 'error', unsupported: 'circle-slash',
 };
+
+async function inspectStatus(document: vscode.TextDocument): Promise<DocumentStatus> {
+	if (document.languageId !== 'rust') { return inspectDocument(document); }
+
+	// Rust uses its own provider. Reading its status must not run rustfmt or load Prettier.
+	const base = { uri: document.uri.toString(), version: document.version };
+	if (document.uri.scheme !== 'file' || !vscode.workspace.isTrusted
+		|| !vscode.workspace.getConfiguration('atm.rust').get<boolean>('enabled', true)
+		|| vscode.extensions.getExtension(OFFICIAL_RUST_EXTENSION)) {
+		return { ...base, state: 'unsupported', detail: 'ATM Rust is inactive' };
+	}
+	try {
+		if (await isDocumentIgnored(document)) {
+			return { ...base, state: 'ignored', detail: 'Excluded by ' + getIgnorePath(document) };
+		}
+		return { ...base, state: 'ready', detail: 'Rust (rustfmt)' };
+	} catch (error) {
+		return { ...base, state: 'error', detail: error instanceof Error ? error.message : String(error) };
+	}
+}
 
 export class FormatterStatusBar implements vscode.Disposable {
 	private readonly item: vscode.StatusBarItem;
@@ -17,7 +39,7 @@ export class FormatterStatusBar implements vscode.Disposable {
 	constructor(
 		private readonly outputChannel: Pick<vscode.OutputChannel, 'show'>,
 		item?: vscode.StatusBarItem,
-		private readonly inspect = inspectDocument,
+		private readonly inspect = inspectStatus,
 	) {
 		this.item = item ?? vscode.window.createStatusBarItem('atm.formatter.status', vscode.StatusBarAlignment.Right, 50);
 		this.item.name = 'ATM Formatter';
@@ -38,7 +60,7 @@ export class FormatterStatusBar implements vscode.Disposable {
 	}
 
 	record(status: DocumentStatus): void {
-		if (this.disposed) { return; }
+		if (this.disposed || status.state === 'unsupported') { return; }
 		this.outcomes.set(status.uri, status);
 		if (this.editor?.document.uri.toString() === status.uri && this.editor.document.version === status.version) {
 			this.revision++;

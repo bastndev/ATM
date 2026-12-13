@@ -15,7 +15,11 @@ export class FormatterConfigWatcher implements vscode.Disposable {
 			vscode.window.onDidChangeActiveTextEditor(() => this.rebuild()),
 			vscode.workspace.onDidChangeWorkspaceFolders(() => { this.rebuild(); this.schedule(); }),
 			vscode.workspace.onDidGrantWorkspaceTrust(() => this.schedule()),
+			vscode.extensions.onDidChange(() => {
+				if (vscode.window.activeTextEditor?.document.languageId === 'rust') { this.schedule(); }
+			}),
 			vscode.workspace.onDidChangeConfiguration((event) => {
+				if (event.affectsConfiguration('atm.rust.enabled')) { this.schedule(); }
 				if (event.affectsConfiguration('atm.formatter')) { this.rebuild(); this.schedule(); }
 			}),
 		);

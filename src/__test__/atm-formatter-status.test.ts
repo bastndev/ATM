@@ -55,6 +55,31 @@ suite('ATM Formatter — Status Feedback', function () {
 		assert.ok(String(item.tooltip).includes('Invalid configuration'));
 	});
 
+	test('Rust shows the same Format indicator as TypeScript and follows .atmignore', async () => {
+		const rules = path.join(directory, '.atmignore');
+		fs.writeFileSync(rules, '*.ts\ncrates/\n');
+		await bar.update(editor);
+		const ignored = item.text;
+		assert.strictEqual(ignored, '$(circle-slash) Format |');
+
+		const dir = path.join(directory, 'crates', 'ui', 'src');
+		fs.mkdirSync(dir, { recursive: true });
+		const file = path.join(dir, 'mod.rs');
+		fs.writeFileSync(file, 'fn   example() {}');
+		const rust = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file), { preview: false });
+		await bar.update(rust);
+		assert.strictEqual(item.text, ignored);
+		assert.ok(String(item.tooltip).includes('Excluded by ' + rules));
+
+		fs.writeFileSync(rules, '*.ts\n');
+		await bar.update(rust);
+		assert.strictEqual(item.text, '$(check-all) Format |');
+		assert.ok(String(item.tooltip).includes('rustfmt'));
+		assert.strictEqual((await inspectDocument(rust.document)).state, 'unsupported');
+		await bar.update(editor);
+		assert.strictEqual(item.text, ignored);
+	});
+
 	test('formatting results persist until configuration is invalidated', async () => {
 		await bar.update(editor);
 		bar.record({ uri: editor.document.uri.toString(), version: editor.document.version, state: 'error', detail: 'Syntax error in source' });
